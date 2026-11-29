@@ -19,6 +19,8 @@ A review against current guidance found these gaps:
   - nginx moves to the current stable branch (`1.30-alpine`).
   - Dependabot now watches `docker-compose.yml` as well as the Dockerfiles.
 
+- **Dependabot proposes patch and minor updates only.** Security updates still arrive whatever the version. Major upgrades are planned by hand, which keeps automation in line with ADR 0001 (.NET 10 LTS), nginx stable and Node 22 LTS.
+
 ## Not changed, and why
 - **The `db` and `mail` containers.** They're third-party images used for local development only, and neither is deployed: production uses Azure SQL and the Trust's mail relay. Changing their capabilities risks breaking start-up for little gain.
 - **The `sa` login for the local database.** A least-privilege login needs an init script and a separate migration identity. That's in the production checklist in SECURITY.md, not the local stack.
