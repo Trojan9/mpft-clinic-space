@@ -6,6 +6,12 @@ updates:
     groups:
       microsoft:
         patterns: ["Microsoft.*", "System.*"]
+    ignore:
+      # Microsoft.* 11.x packages belong to .NET 11 (standard-term). Stay on 10.0.x patches (ADR 0001).
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
