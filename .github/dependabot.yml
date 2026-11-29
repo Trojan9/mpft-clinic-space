@@ -15,9 +15,20 @@ updates:
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
+    ignore:
+      # Stay on .NET 10 LTS (ADR 0001). .NET 11 is a standard-term release; move to .NET 12 LTS deliberately.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /frontend
     schedule: { interval: weekly }
+    ignore:
+      # Node: stay on the LTS line used in CI; change majors deliberately.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      # nginx: odd minor versions (1.31, 1.33...) are mainline; we track the even stable branch (ADR 0008).
+      - dependency-name: "nginx"
+        versions: ["1.31.x", "1.33.x", "1.35.x"]
   - package-ecosystem: docker-compose # The pinned SQL Server and Mailpit images
     directory: /
     schedule: { interval: weekly }
