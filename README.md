@@ -304,6 +304,8 @@ I used **Claude Code (Anthropic)** as an AI pair programmer, with me as the huma
   - A label and selector clash broke the search box.
   - Focus moved to the heading on first load, so keyboard users' first Tab skipped the "Skip to main content" link. Found by the Playwright keyboard test; fixed.
   - CI's `npm audit` gate flagged a high-severity advisory in Zod 3, so I upgraded to Zod 4.
+  - A Sprint 7 test for the new timeout dialog showed that signing out could skip the "You have signed out" message, because the route guard and the button both navigated. The auth state now records why the user is signed out, and the guard decides from that.
+  - Raising the password work factor would have made unknown-user sign-ins answer faster than real ones (the dummy hash still used the old setting), revealing which accounts exist. Caught in review and fixed.
 - Checked security-sensitive code by hand and tested it: password hashing, lockout, CSRF, cookie flags, ownership checks and HTML encoding.
 - Checked accessibility with axe and by hand against the NHS service manual.
 

@@ -29,6 +29,7 @@ Review date: 29 November 2026.
 | 9 | CI jobs had no time limit | GitHub Actions good practice | `timeout-minutes` on every job | A hung job stops after minutes, not after GitHub's 6-hour default |
 | 10 | The `api` and `web` containers ran with Docker's default privileges and a writable filesystem | OWASP Docker Security Cheat Sheet rules 3, 4 and 8 | `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, a `noexec` tmpfs for `/tmp` | Limits what an attacker can do after compromising either container |
 | 11 | SQL Server image `2022-latest`; nginx `1.27`, an old release that no longer gets fixes | Reproducible builds; nginx release policy | SQL Server pinned to `2022-CU28-ubuntu-22.04` in Compose and tests; nginx `1.30` (stable); Dependabot watches Compose | Every machine and CI run uses the same engine, and updates arrive as reviewable PRs |
+| 13 | Signing out could land on the sign-in page without the "You have signed out" confirmation | Found by a new Sprint 7 component test | The signed-out auth state now records *why* (`none`, `expired`, `signed-out`), and the route guard picks the destination from that | Two navigations raced: the route guard redirected (with `returnTo`) and the Sign out button redirected (with the confirmation). Whichever ran last won. Deciding in one place removes the race. |
 | 12 | `ACCESSIBILITY.md` said focus moves to the `h1` on every route change | Our own keyboard test (Sprint 5) | Corrected: focus moves after in-app navigation only | The documentation must describe what the code does |
 
 ## Checked and already met
