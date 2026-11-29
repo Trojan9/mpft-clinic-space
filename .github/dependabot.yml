@@ -1,43 +1,48 @@
 version: 2
+# Policy: Dependabot proposes patch and minor updates weekly, and security updates whenever they're
+# published (security updates ignore these rules). Major upgrades are planned by hand, because they
+# need code changes and a regression run, and some would break documented decisions:
+# .NET 10 LTS (ADR 0001), nginx stable (ADR 0008), Node 22 LTS.
 updates:
-  - package-ecosystem: nuget
+  - package-ecosystem: nuget # Packages, plus the dotnet-ef local tool
     directory: /backend
     schedule: { interval: weekly }
     groups:
       microsoft:
         patterns: ["Microsoft.*", "System.*"]
     ignore:
-      # Microsoft.* 11.x packages belong to .NET 11 (standard-term). Stay on 10.0.x patches (ADR 0001).
-      - dependency-name: "Microsoft.*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "System.*"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /e2e
     schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
     ignore:
-      # Stay on .NET 10 LTS (ADR 0001). .NET 11 is a standard-term release; move to .NET 12 LTS deliberately.
       - dependency-name: "dotnet/*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /frontend
     schedule: { interval: weekly }
     ignore:
-      # Node: stay on the LTS line used in CI; change majors deliberately.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
-      # nginx: odd minor versions (1.31, 1.33...) are mainline; we track the even stable branch (ADR 0008).
+      # Odd minor versions of nginx are mainline; we track the even stable branch.
       - dependency-name: "nginx"
         versions: ["1.31.x", "1.33.x", "1.35.x"]
   - package-ecosystem: docker-compose # The pinned SQL Server and Mailpit images
     directory: /
     schedule: { interval: weekly }
-  - package-ecosystem: github-actions # Actions are pinned to commit SHAs; Dependabot updates the SHA and the version comment
+  - package-ecosystem: github-actions # Pinned to commit SHAs; Dependabot updates the SHA and the version comment
     directory: /
     schedule: { interval: monthly }
