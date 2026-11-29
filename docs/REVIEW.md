@@ -57,6 +57,7 @@ Review date: 29 November 2026.
 | A form in progress is lost if the session does end | Keeping drafts in browser storage would leave request details on shared clinical workstations. The new warning makes the loss much less likely. | Server-side drafts, if users ask for them |
 | The local stack uses the SQL `sa` login, and `db` and `mail` are not hardened | They're local development containers only and aren't deployed | A least-privilege SQL login with a separate migration identity; Azure SQL; the NHSmail relay (SECURITY.md checklist) |
 | No container image scanning, SBOM or signing | A blocking scan needs an agreed process for vulnerabilities that have no fix yet, or CI goes red for things the team can't fix | Trivy or Grype as SARIF in code scanning, an SBOM per image, and signed images promoted by digest |
+| FluentAssertions stays on 7.x | Version 8 moved to a commercial licence (Xceed) for commercial use, while 7.x stays Apache 2.0. Upgrading is a licensing decision, not a version bump. | Either buy the licence, or switch to an open-source alternative (AwesomeAssertions, a community fork of 7.x, or Shouldly) |
 | The email outbox assumes one API instance | Recorded in ADR 0005 | Row claiming (`UPDLOCK, READPAST`) or Azure Service Bus |
 
 ## Sources
