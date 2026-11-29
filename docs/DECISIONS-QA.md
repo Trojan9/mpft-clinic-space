@@ -89,7 +89,7 @@ They're test credentials provided for the exercise, so the workbook is committed
 For a browser app on the same origin, an HttpOnly cookie can't be read by injected script, and revocation is immediate (the session is re-checked against the database on each request). The cost is needing CSRF protection, which I added (ADR 0003).
 
 **How are passwords stored?**
-They aren't. ASP.NET Core Identity's `PasswordHasher` stores a PBKDF2-HMAC-SHA512 hash with a random salt and 100,000 iterations, and upgrades older hashes automatically.
+They aren't. ASP.NET Core Identity's `PasswordHasher` stores a PBKDF2-HMAC-SHA512 hash with a random salt. I raised the iterations from the framework default of 100,000 to 220,000, OWASP's current figure. Each hash records its own iteration count, so old hashes still work and are re-hashed at the next sign-in.
 
 **How do you stop brute-force attacks and account enumeration?**
 Lockout after 5 failures for 15 minutes, a per-IP rate limit on sign-in, the same message for every failure, and a dummy hash check for unknown users so response times don't reveal which accounts exist.
@@ -105,6 +105,12 @@ Replace the cookie sign-in with OpenID Connect (`Microsoft.Identity.Web`) and ma
 
 **Why doesn't the Mailpit inbox need a sign-in?**
 Mailpit isn't part of the app. It's a local stand-in for a mail server, so reviewers can see the emails without a real mailbox. Docker only exposes it on `127.0.0.1`, so nothing else on the network can reach it. In production it isn't deployed: the app sends through the Trust's relay (NHSmail) over TLS, and each person reads their own emails in Outlook. The sign-in and role rules in the brief cover the app, and the app enforces them.
+
+**You changed the password hashing after the app was finished. Why, and was it safe?**
+In the review sprint I checked the OWASP Password Storage Cheat Sheet and found the framework default was below its figure. The change is safe for existing users because the iteration count is stored in each hash: old hashes still verify and are upgraded at the next sign-in. The review also caught a knock-on effect. The dummy hash used for unknown usernames was made with the default settings, so after the change unknown users would have been answered faster, which leaks which accounts exist. It now uses the same hasher.
+
+**Why the `__Host-` cookie prefix?**
+Browsers only accept a `__Host-` cookie if it is Secure, has `Path=/` and no `Domain`. So a subdomain, or a plain-HTTP page on the same host, can't plant or overwrite the session cookie. It's only applied over HTTPS, because browsers reject the prefix on plain HTTP.
 
 **What would need to change before going live?**
 TLS everywhere with secure cookies, secrets in Key Vault, a least-privilege SQL login, shared data-protection keys, a DPIA, a penetration test and a gateway-level rate limit. The production checklist is in [SECURITY.md](SECURITY.md).
@@ -141,6 +147,12 @@ The clock is injected (`TimeProvider`), so tests run at exact boundaries. The fr
 **How do you know the UI is accessible?**
 ESLint's `jsx-a11y` rules, axe in the component tests, axe-core in a real browser in the end-to-end tests (including colour contrast) and a keyboard test. The keyboard test found a real bug: focus on first load skipped the skip link. Automated checks catch only part of the problem, so manual screen-reader testing is on the "next" list.
 
+**How did you decide what to improve after finishing?**
+I did a review sprint against primary sources: OWASP cheat sheets, the W3C WCAG Understanding documents, GOV.UK and the accessibility regulations, NCSC password guidance, and GitHub and Docker hardening guides. I recorded every item as fixed, already met, or accepted with a reason ([REVIEW.md](REVIEW.md)). I didn't change things just to look busy. For example, NCSC prefers throttling to lockout, but our 5-attempt, 15-minute temporary lockout with a per-IP rate limit is within NCSC and Cyber Essentials limits, so I kept it and wrote down why.
+
+**Why pin GitHub Actions to commit SHAs?**
+A tag like `@v4` can be moved to new code at any time, so a compromised action would run in our pipeline without any change on our side. That's what happened with `tj-actions/changed-files` in 2025. A SHA can't change. Dependabot updates the SHA and the version comment together, so we still get updates, but as reviewable PRs.
+
 **What does CI check?**
 A build with warnings as errors, unit and integration tests, frontend lint, type-check and tests, a production build, dependency vulnerability checks, the full Docker stack with Playwright, and CodeQL. The `npm audit` gate caught a real high-severity advisory, fixed by upgrading Zod.
 
@@ -160,6 +172,15 @@ NHS and GOV.UK research shows native date pickers are hard to use with assistive
 **Why does the admin list open on "To review", oldest first?**
 It's a work queue. The requests that need action should be the default view, handled first in, first out.
 
+**Why is there a session timeout warning?**
+WCAG 2.2 success criterion 2.2.1 (level A) says that if there's a time limit, users must be warned and able to extend it. A security timeout isn't one of the exceptions. Without the warning, someone could lose a half-written request after a phone call. The API sends the session end time in a header, because the cookie is HttpOnly. The web app shows a DWP-style dialog 2 minutes before the end. At the 8-hour absolute limit it says it can't extend, rather than offering a button that does nothing (ADR 0007).
+
+**Why not just keep the form in localStorage so nothing is lost?**
+Clinical workstations are often shared, so I don't want request details left in the browser after someone walks away. The cookies page says nothing else is stored on the device.
+
+**Why add an accessibility statement and a cookies page to an internal tool?**
+The 2018 accessibility regulations apply to public sector websites and apps, including intranet-style services, and they require a statement. PECR requires telling people about cookies even when they're strictly necessary. Ours are, so there's an information page but no consent banner.
+
 **Why a clash warning rather than blocking double bookings?**
 The data stops at building level, and a building usually has several rooms. The administrator has the context to decide; a hard block would refuse valid requests.
 
@@ -169,7 +190,7 @@ The data stops at building level, and a building usually has several rooms. The 
 
 **How did you use AI, and how do you know the output is right?**
 I used Claude Code as a pair programmer for scaffolding, tests, documentation drafts and framework details. I set the architecture and decisions, and validated everything:
-- warnings as errors and about 190 automated tests in CI
+- warnings as errors and about 220 automated tests in CI
 - running the whole stack and walking through both journeys in a real browser
 - reviewing the security-sensitive code by hand
 

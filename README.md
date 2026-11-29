@@ -169,7 +169,7 @@ To use a real relay instead, set `Email__SmtpHost`, `Email__SmtpPort`, `Email__S
 
 ## 7. Running the tests
 
-There are about 190 automated tests at four levels. All of them run in [GitHub Actions](https://github.com/Trojan9/mpft-clinic-space/actions) on every push and pull request.
+There are about 220 automated tests at four levels. All of them run in [GitHub Actions](https://github.com/Trojan9/mpft-clinic-space/actions) on every push and pull request.
 
 | Level | Tools | What it covers | Command |
 |---|---|---|---|
@@ -205,11 +205,12 @@ Details, diagrams and request flows: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md
 
 Security was designed in from the first sprint. The full OWASP Top 10 mapping is in [docs/SECURITY.md](docs/SECURITY.md).
 
-- **Passwords:** never stored. They're hashed with PBKDF2-HMAC-SHA512 (100,000 iterations, random salt) through ASP.NET Core Identity's `PasswordHasher`, and old hashes are upgraded automatically.
+- **Passwords:** never stored. They're hashed with PBKDF2-HMAC-SHA512 at **220,000 iterations** (the current OWASP figure; the framework default is 100,000) with a random salt, through ASP.NET Core Identity's `PasswordHasher`. Older, weaker hashes are upgraded at the next sign-in.
 - **Brute force:** the account locks for 15 minutes after 5 failures. Sign-in is rate limited per IP address. The error message is the same whether the username or the password is wrong, and checking an unknown user takes the same time, so attackers can't tell which accounts exist.
 - **Sessions:**
   - An HttpOnly, `SameSite=Strict` cookie that scripts can't read. No tokens are kept in `localStorage`.
-  - 30-minute idle timeout and 8-hour absolute limit.
+  - 30-minute idle timeout and 8-hour absolute limit, with a **warning 2 minutes before** and a "Stay signed in" option (WCAG 2.2.1, ADR 0007).
+  - On HTTPS the cookies use the `__Host-` prefix, so other sites and plain-HTTP pages can't set them.
   - The account is re-checked on every request, so disabling a user or changing their role takes effect at once.
 - **CSRF:** anti-forgery token (double-submit) on every state-changing call, on top of `SameSite=Strict`.
 - **Authorisation:**
@@ -226,7 +227,8 @@ Security was designed in from the first sprint. The full OWASP Top 10 mapping is
   - Strict Content Security Policy (no inline or third-party scripts), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`.
   - API responses are `Cache-Control: no-store`.
 - **Platform:**
-  - Both containers run as non-root users.
+  - Both containers run as non-root users, with a read-only filesystem, no Linux capabilities and `no-new-privileges` (ADR 0008).
+  - CI actions are pinned to commit SHAs and the workflow token is read-only.
   - Ports are bound to localhost only.
   - Secrets come from environment variables, and none are committed (development defaults are labelled as such).
   - Dependabot and CodeQL are set up.
@@ -282,6 +284,8 @@ Each of these has a short record in [docs/adr](docs/adr).
 | **NHS service manual design** (ADR 0006) | Familiar to NHS staff, accessible by default, and tested with users at scale. | It's not a bespoke visual identity, which is the right call for an internal NHS tool. |
 | **Check your answers step** | NHS pattern; it cuts errors before submission. | One extra page. |
 | **Separate date boxes, not a date picker** | NHS and GOV.UK research shows native pickers cause accessibility problems. | More fields to fill in. |
+| **Session timeout warning** (ADR 0007) | WCAG 2.2.1 requires a warning and a way to extend before a time limit ends; it also stops staff losing typed work. | One small response header, and a dialog that has to be accessible itself. |
+| **Pinned CI actions and hardened containers** (ADR 0008) | A moved tag or a compromised container can do much less damage. | Dependabot PRs to keep the SHAs and images current. |
 
 ## 13. Use of AI-assisted development tools
 
@@ -300,6 +304,8 @@ I used **Claude Code (Anthropic)** as an AI pair programmer, with me as the huma
   - A label and selector clash broke the search box.
   - Focus moved to the heading on first load, so keyboard users' first Tab skipped the "Skip to main content" link. Found by the Playwright keyboard test; fixed.
   - CI's `npm audit` gate flagged a high-severity advisory in Zod 3, so I upgraded to Zod 4.
+  - A Sprint 7 test for the new timeout dialog showed that signing out could skip the "You have signed out" message, because the route guard and the button both navigated. The auth state now records why the user is signed out, and the guard decides from that.
+  - Raising the password work factor would have made unknown-user sign-ins answer faster than real ones (the dummy hash still used the old setting), revealing which accounts exist. Caught in review and fixed.
 - Checked security-sensitive code by hand and tested it: password hashing, lockout, CSRF, cookie flags, ownership checks and HTML encoding.
 - Checked accessibility with axe and by hand against the NHS service manual.
 
@@ -316,7 +322,8 @@ I can explain and justify every part of the code, and the decision records show 
 7. **Assurance.**
    - DCB0129 clinical safety review if the service ever carries clinical risk, and a DTAC self-assessment.
    - A DPIA, pen testing, load testing (k6), and backup and restore drills.
-8. **Accessibility.** An audit with screen reader users and an accessibility statement.
+8. **Accessibility.** A manual audit with screen reader users, then update the accessibility statement (the page already exists at `/accessibility`).
+9. **Supply chain.** Container image scanning (Trivy) reported to code scanning, an SBOM per image, and signed images promoted by digest.
 
 ## 15. Screenshots
 
@@ -396,5 +403,6 @@ docker-compose.yml           Full local stack
 | [docs/TESTING.md](docs/TESTING.md) | Test strategy, what each level proves, how to run |
 | [docs/DESIGN.md](docs/DESIGN.md) / [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | UI research, NHS patterns used, WCAG checklist |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operating and supporting the service: health checks, logs, failed emails, common faults |
-| [docs/adr/](docs/adr) | Architecture decision records |
+| [docs/adr/](docs/adr) | Architecture decision records (0001–0008) |
 | [docs/DECISIONS-QA.md](docs/DECISIONS-QA.md) | Likely reviewer questions about the decisions, with the reasoning |
+| [docs/REVIEW.md](docs/REVIEW.md) | Sprint 7: review against current OWASP, WCAG, NCSC, GitHub and Docker guidance; what was fixed, what was already met, and what was accepted, with reasons and sources |

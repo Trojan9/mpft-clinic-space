@@ -15,7 +15,7 @@ public sealed class ClinicSpaceAppFixture : IAsyncLifetime
     public const string DemoPassword = "Integration-Test-Pass-1";
 
     private readonly MsSqlContainer _sql = new MsSqlBuilder()
-        .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
+        .WithImage("mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04") // Same pinned version as docker-compose.yml
         .Build();
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
