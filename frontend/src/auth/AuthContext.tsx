@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, setUnauthorisedListener } from "../api/client";
+import { ApiError, setSessionExpiryListener, setUnauthorisedListener } from "../api/client";
 import { authApi } from "../api/endpoints";
 import type { User } from "../api/types";
 
@@ -11,8 +11,14 @@ type AuthState =
 
 interface AuthContextValue {
   state: AuthState;
+  /** When the server will end the session if nothing else happens. Null when signed out or not yet known. */
+  sessionEndsAt: Date | null;
   signIn: (username: string, password: string) => Promise<User>;
   signOut: () => Promise<void>;
+  /** Asks the API to renew the session (any signed-in call renews it once half the idle time has passed). */
+  extendSession: () => Promise<void>;
+  /** Treats the session as ended: clears cached data and sends the user to sign in again. */
+  expireSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -20,6 +26,18 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<AuthState>({ status: "loading", user: null });
+  const [sessionEndsAt, setSessionEndsAt] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setSessionExpiryListener(setSessionEndsAt);
+    return () => setSessionExpiryListener(null);
+  }, []);
+
+  const expireSession = useCallback(() => {
+    queryClient.clear();
+    setSessionEndsAt(null);
+    setState({ status: "signed-out", user: null, sessionExpired: true });
+  }, [queryClient]);
 
   // On load, ask the API who we are. The session cookie is HttpOnly, so this is the only way to know.
   useEffect(() => {
@@ -35,12 +53,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Any 401 from the API means the session ended (timed out, or the account was disabled).
   useEffect(() => {
-    setUnauthorisedListener(() => {
-      queryClient.clear();
-      setState({ status: "signed-out", user: null, sessionExpired: true });
-    });
+    setUnauthorisedListener(expireSession);
     return () => setUnauthorisedListener(null);
-  }, [queryClient]);
+  }, [expireSession]);
 
   const signIn = useCallback(async (username: string, password: string) => {
     const user = await authApi.login(username, password);
@@ -56,11 +71,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!(error instanceof ApiError)) throw error;
     } finally {
       queryClient.clear();
+      setSessionEndsAt(null);
       setState({ status: "signed-out", user: null, sessionExpired: false });
     }
   }, [queryClient]);
 
-  const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
+  const extendSession = useCallback(async () => {
+    try {
+      await authApi.me(); // The response carries the new end time.
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) expireSession();
+      else throw error;
+    }
+  }, [expireSession]);
+
+  const value = useMemo(
+    () => ({ state, sessionEndsAt, signIn, signOut, extendSession, expireSession }),
+    [state, sessionEndsAt, signIn, signOut, extendSession, expireSession],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

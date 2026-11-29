@@ -77,6 +77,16 @@ Sprints are short, so each one has a single clear outcome.
 - "What I would do next" section (Entra ID, Azure deployment, and so on).
 - **Done when:** a reviewer can clone the repo, follow the README and reproduce every screenshot.
 
+### Phase 7: Review against current guidance (Sprint 7)
+- Check the finished solution against primary sources (OWASP, WCAG 2.2, the accessibility regulations, PECR, NCSC, GitHub and Docker hardening guides) and record every finding with a decision ([REVIEW.md](REVIEW.md)).
+- Fix the gaps:
+  - password work factor
+  - session timeout warning (ADR 0007)
+  - accessibility statement and cookies page
+  - `__Host-` cookies
+  - pinned CI actions and hardened containers (ADR 0008)
+- **Done when:** every finding is fixed or has a written reason, with tests for each behaviour change and CI green.
+
 ## 4. Definition of done (every sprint)
 1. Code builds with no warnings treated as errors in CI.
 2. New behaviour has automated tests at the right level.

@@ -13,6 +13,8 @@ import { MyRequestsPage } from "./features/requests/MyRequestsPage";
 import { RequestDetailPage } from "./features/requests/RequestDetailPage";
 import { RequestDraftProvider } from "./features/requests/RequestDraft";
 import { RequestFormPage } from "./features/requests/RequestFormPage";
+import { AccessibilityStatementPage } from "./pages/AccessibilityStatementPage";
+import { CookiesPage } from "./pages/CookiesPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ServiceErrorPage } from "./pages/ServiceErrorPage";
 
@@ -23,6 +25,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <HomeRedirect /> },
       { path: "sign-in", element: <SignInPage /> },
+      { path: "accessibility", element: <AccessibilityStatementPage /> },
+      { path: "cookies", element: <CookiesPage /> },
       {
         element: <RequireRole allow="Requester" />,
         children: [

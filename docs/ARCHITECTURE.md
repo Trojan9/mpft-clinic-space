@@ -18,7 +18,7 @@ flowchart LR
 |---|---|---|
 | `web` | `nginx:1.27-alpine` (non-root) | Serves the React build, sets the CSP and security headers, proxies `/api` to the API |
 | `api` | `mcr.microsoft.com/dotnet/aspnet:10.0` (non-root) | REST API, authentication, business rules, outbox email worker |
-| `db` | `mcr.microsoft.com/mssql/server:2022-latest` | Relational data |
+| `db` | `mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04` (pinned) | Relational data |
 | `mail` | `axllent/mailpit` | Catches outgoing email in development and shows it in a web inbox |
 
 ## 2. Backend structure (Clean Architecture, kept light)

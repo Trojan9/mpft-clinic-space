@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using ClinicSpace.Api.Security;
 using ClinicSpace.Application.Auth;
 using ClinicSpace.Domain.Users;
 using ClinicSpace.IntegrationTests.Infrastructure;
@@ -137,6 +139,51 @@ public class AuthTests(ClinicSpaceAppFixture app)
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task Signed_in_responses_say_when_the_session_will_end()
+    {
+        using var session = app.Anonymous();
+        await session.PrimeCsrfAsync();
+        var before = DateTimeOffset.UtcNow;
+
+        var login = await session.PostAsync("/api/auth/login", new { username = "sarah.khan", password = ClinicSpaceAppFixture.DemoPassword });
+        var me = await session.GetAsync("/api/auth/me");
+
+        foreach (var response in new[] { login, me })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var sessionEnd = ReadSessionEnd(response);
+            sessionEnd.Should().NotBeNull($"{response.RequestMessage?.RequestUri} should carry {AuthenticationSetup.SessionExpiresHeader}");
+            // The idle timeout is 30 minutes and well inside the 8-hour absolute limit.
+            sessionEnd!.Value.Should().BeAfter(before.AddMinutes(29)).And.BeBefore(DateTimeOffset.UtcNow.AddMinutes(31));
+        }
+    }
+
+    [Fact]
+    public async Task Anonymous_and_signed_out_responses_do_not_carry_a_session_end()
+    {
+        using var session = app.Anonymous();
+        var anonymous = await session.GetAsync("/api/auth/me");
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        ReadSessionEnd(anonymous).Should().BeNull();
+
+        using var signedIn = await app.SignInAsync("sarah.khan");
+        var logout = await signedIn.PostAsync("/api/auth/logout", null);
+        logout.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        ReadSessionEnd(logout).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(true, "__Host-mcs_session")]
+    [InlineData(false, "mcs_session")]
+    public void Cookies_get_the_Host_prefix_when_served_over_HTTPS(bool secure, string expected) =>
+        AuthenticationSetup.CookieName(AuthenticationSetup.SessionCookieName, secure).Should().Be(expected);
+
+    private static DateTimeOffset? ReadSessionEnd(HttpResponseMessage response) =>
+        response.Headers.TryGetValues(AuthenticationSetup.SessionExpiresHeader, out var values)
+            ? DateTimeOffset.Parse(values.Single(), CultureInfo.InvariantCulture)
+            : null;
 
     private Task CreateUserAsync(string username, UserRole role, bool isActive = true) =>
         app.WithDbAsync(async db =>

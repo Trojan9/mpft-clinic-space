@@ -7,9 +7,21 @@
 
 name: mpft-clinic-space
 
+# Container hardening for the services we build (OWASP Docker Security Cheat Sheet, rules 3, 4 and 8):
+# no Linux capabilities, no privilege escalation through setuid binaries, and a read-only root
+# filesystem with a small in-memory /tmp. Both images already run as a non-root user.
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    # A fixed cumulative update, not "latest", so every machine and CI run uses the same engine.
+    # Dependabot proposes newer CUs.
+    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
     # SQL Server has no arm64 image; on Apple Silicon, Docker Desktop runs it through Rosetta.
     platform: linux/amd64
     environment:
@@ -33,6 +45,7 @@ services:
       - "127.0.0.1:8025:8025" # Web inbox for every email the app sends.
 
   api:
+    <<: *hardened
     build:
       context: ./backend
     environment:
@@ -70,6 +83,7 @@ services:
       start_period: 20s
 
   web:
+    <<: *hardened
     build:
       context: ./frontend
       args:

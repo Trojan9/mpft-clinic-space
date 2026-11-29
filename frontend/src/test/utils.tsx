@@ -22,7 +22,8 @@ export const administrator: User = {
   role: "Administrator",
 };
 
-type Handler = (init: RequestInit | undefined, url: URL) => { status?: number; body?: unknown } | Promise<{ status?: number; body?: unknown }>;
+type HandlerResult = { status?: number; body?: unknown; headers?: Record<string, string> };
+type Handler = (init: RequestInit | undefined, url: URL) => HandlerResult | Promise<HandlerResult>;
 
 /**
  * Fake API: maps "METHOD /path" to a handler. Unmatched calls fail loudly so tests cannot
@@ -36,7 +37,7 @@ export function mockApi(routesMap: Record<string, Handler>, user: User | null) {
     calls.push({ method, path: url.pathname + url.search, init });
 
     const key = `${method} ${url.pathname}`;
-    let result: { status?: number; body?: unknown };
+    let result: HandlerResult;
     if (key === "GET /api/auth/me" && !routesMap[key]) {
       result = user ? { body: user } : { status: 401, body: { title: "Unauthorised" } };
     } else if (key === "GET /api/auth/csrf") {
@@ -51,7 +52,7 @@ export function mockApi(routesMap: Record<string, Handler>, user: User | null) {
     const status = result.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(result.body ?? {}), {
       status,
-      headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json" },
+      headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json", ...result.headers },
     });
   });
   vi.stubGlobal("fetch", fetchMock);

@@ -127,6 +127,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseSessionExpiresHeader();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
