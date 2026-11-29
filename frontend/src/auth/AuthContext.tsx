@@ -6,7 +6,8 @@ import type { User } from "../api/types";
 
 type AuthState =
   | { status: "loading"; user: null }
-  | { status: "signed-out"; user: null; sessionExpired: boolean }
+  /** Why the user is signed out: never signed in, the session ended, or they chose to sign out. */
+  | { status: "signed-out"; user: null; reason: "none" | "expired" | "signed-out" }
   | { status: "signed-in"; user: User };
 
 interface AuthContextValue {
@@ -36,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const expireSession = useCallback(() => {
     queryClient.clear();
     setSessionEndsAt(null);
-    setState({ status: "signed-out", user: null, sessionExpired: true });
+    setState({ status: "signed-out", user: null, reason: "expired" });
   }, [queryClient]);
 
   // On load, ask the API who we are. The session cookie is HttpOnly, so this is the only way to know.
@@ -45,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authApi
       .me()
       .then((user) => !cancelled && setState({ status: "signed-in", user }))
-      .catch(() => !cancelled && setState({ status: "signed-out", user: null, sessionExpired: false }));
+      .catch(() => !cancelled && setState({ status: "signed-out", user: null, reason: "none" }));
     return () => {
       cancelled = true;
     };
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       queryClient.clear();
       setSessionEndsAt(null);
-      setState({ status: "signed-out", user: null, sessionExpired: false });
+      setState({ status: "signed-out", user: null, reason: "signed-out" });
     }
   }, [queryClient]);
 
