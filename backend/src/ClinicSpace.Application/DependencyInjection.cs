@@ -2,9 +2,7 @@ using ClinicSpace.Application.Auth;
 using ClinicSpace.Application.Locations;
 using ClinicSpace.Application.Notifications;
 using ClinicSpace.Application.Requests;
-using ClinicSpace.Domain.Users;
 using FluentValidation;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,7 +17,7 @@ public static class DependencyInjection
         services.AddOptions<NotificationOptions>().Bind(configuration.GetSection(NotificationOptions.SectionName));
 
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddClinicSpacePasswordHashing();
 
         services.AddScoped<IValidator<CreateRequestCommand>, CreateRequestValidator>();
         services.AddScoped<IValidator<DecideRequestCommand>, DecideRequestValidator>();

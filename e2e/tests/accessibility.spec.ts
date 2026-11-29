@@ -34,6 +34,26 @@ test.describe("Accessibility (axe-core, WCAG 2.2 AA)", () => {
     await expectAccessible(page);
   });
 
+  test("accessibility statement and cookies pages", async ({ page }) => {
+    await page.goto("/sign-in");
+    await page.getByRole("contentinfo").getByRole("link", { name: "Accessibility statement" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement for MPFT Clinic Space" })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Cookies" }).click();
+    await expect(page.getByRole("table", { name: "Strictly necessary cookies" })).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  test("signed-in API responses tell the browser when the session ends", async ({ page }) => {
+    await signIn(page, USERS.requester);
+    const response = await page.request.get("/api/auth/me");
+    expect(response.ok()).toBe(true);
+    const endsAt = Date.parse(response.headers()["x-session-expires"] ?? "");
+    const minutesLeft = (endsAt - Date.parse(response.headers()["date"] ?? "")) / 60_000;
+    expect(minutesLeft).toBeGreaterThan(29);
+    expect(minutesLeft).toBeLessThanOrEqual(30.1); // The Date header is whole seconds.
+  });
+
   test("keyboard users can skip to the main content", async ({ page }) => {
     await page.goto("/sign-in");
     await page.keyboard.press("Tab");

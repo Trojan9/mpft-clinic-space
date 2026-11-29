@@ -14,8 +14,11 @@ export function RequireRole({ allow }: { allow: UserRole }) {
   if (state.status === "loading") return <Loading label="Checking your session" />;
 
   if (state.status === "signed-out") {
+    // A deliberate sign-out goes to the sign-in page with a confirmation, not back to this page.
+    // Deciding it here, from the auth state, avoids racing the Sign out button's own navigation.
+    if (state.reason === "signed-out") return <Navigate to="/sign-in?reason=signed-out" replace />;
     const returnTo = encodeURIComponent(location.pathname + location.search);
-    const reason = state.sessionExpired ? "&reason=expired" : "";
+    const reason = state.reason === "expired" ? "&reason=expired" : "";
     return <Navigate to={`/sign-in?returnTo=${returnTo}${reason}`} replace />;
   }
 

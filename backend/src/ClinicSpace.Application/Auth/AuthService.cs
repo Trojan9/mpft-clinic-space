@@ -20,7 +20,10 @@ public sealed class AuthService(
 {
     // Hash of a random value. Verifying against it when the username does not exist keeps the
     // response time similar, so timing cannot reveal which usernames exist.
-    private static readonly string DummyHash = new PasswordHasher<User>().HashPassword(new User(), Guid.NewGuid().ToString());
+    // A hash to check against when the username is unknown, so the response takes as long as a real
+    // check and timing does not reveal which accounts exist. It is made with the configured hasher,
+    // so it uses the same iteration count as real hashes. Computed once, on first use.
+    private static string? _dummyHash;
 
     private readonly AuthOptions _options = options.Value;
 
@@ -32,7 +35,8 @@ public sealed class AuthService(
 
         if (user is null || !user.IsActive)
         {
-            passwordHasher.VerifyHashedPassword(new User(), DummyHash, password ?? string.Empty);
+            _dummyHash ??= passwordHasher.HashPassword(new User(), Guid.NewGuid().ToString());
+            passwordHasher.VerifyHashedPassword(new User(), _dummyHash, password ?? string.Empty);
             logger.LogWarning("Sign-in failed: unknown or inactive account");
             return SignInResult.Failed(SignInFailure.InvalidCredentials);
         }

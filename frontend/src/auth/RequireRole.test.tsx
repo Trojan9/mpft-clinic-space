@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { administrator, mockApi, renderApp, requester } from "../test/utils";
 
@@ -12,6 +13,23 @@ describe("Route guards", () => {
     await screen.findByRole("heading", { name: /sign in/i });
     expect(router.state.location.pathname).toBe("/sign-in");
     expect(router.state.location.search).toContain("returnTo=%2Frequests%2Fnew");
+  });
+
+  it("after signing out, shows the sign-in page with a confirmation rather than returning to the page", async () => {
+    mockApi(
+      {
+        "GET /api/requests/mine": () => ({ body: emptyPage }),
+        "POST /api/auth/logout": () => ({ status: 204 }),
+      },
+      requester,
+    );
+    const { router } = renderApp("/requests");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    await screen.findByText("You have signed out.");
+    expect(router.state.location.pathname).toBe("/sign-in");
+    expect(router.state.location.search).toBe("?reason=signed-out");
   });
 
   it("sends a requester away from administrator pages", async () => {

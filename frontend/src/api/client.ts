@@ -44,6 +44,29 @@ export function setUnauthorisedListener(listener: UnauthorisedListener | null) {
   onUnauthorised = listener;
 }
 
+type SessionExpiryListener = (endsAt: Date) => void;
+let onSessionExpiry: SessionExpiryListener | null = null;
+
+/**
+ * Lets the auth provider know when the session will end. The API sends X-Session-Expires on every
+ * signed-in response (the session cookie is HttpOnly, so the browser cannot read its expiry).
+ */
+export function setSessionExpiryListener(listener: SessionExpiryListener | null) {
+  onSessionExpiry = listener;
+}
+
+function reportSessionExpiry(response: Response) {
+  const header = response.headers.get("X-Session-Expires");
+  if (!header) return;
+  const serverEndsAt = Date.parse(header);
+  if (Number.isNaN(serverEndsAt)) return;
+  // Measure the time left against the server's clock (the Date header), so a wrong clock on the
+  // user's computer can't make the warning appear too early or too late.
+  const serverNow = Date.parse(response.headers.get("Date") ?? "");
+  const endsAt = Number.isNaN(serverNow) ? serverEndsAt : Date.now() + (serverEndsAt - serverNow);
+  onSessionExpiry?.(new Date(endsAt));
+}
+
 export function readCookie(name: string): string | null {
   const match = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
@@ -82,6 +105,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       code: "network_error",
     });
   }
+
+  reportSessionExpiry(response);
 
   if (response.status === 204) return undefined as T;
 

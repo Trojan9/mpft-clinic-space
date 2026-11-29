@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthContext";
+import { useSessionTimeout } from "../auth/useSessionTimeout";
+import { SessionTimeoutDialog } from "./SessionTimeoutDialog";
 
 function SkipLink() {
   return (
@@ -108,6 +110,19 @@ function Footer() {
   return (
     <footer className="mt-auto border-t-4 border-nhs-blue bg-nhs-light-grey" role="contentinfo">
       <div className="mx-auto max-w-[960px] px-4 py-8 text-nhs-dark-grey sm:px-8">
+        <h2 className="sr-only">Support links</h2>
+        <ul className="nhs-body-s mb-6 flex flex-wrap gap-x-8 gap-y-2 p-0">
+          <li className="list-none">
+            <Link to="/accessibility" className="text-nhs-blue">
+              Accessibility statement
+            </Link>
+          </li>
+          <li className="list-none">
+            <Link to="/cookies" className="text-nhs-blue">
+              Cookies
+            </Link>
+          </li>
+        </ul>
         <p className="nhs-body-s m-0">
           MPFT Clinic Space is an internal service for Midlands Partnership University NHS Foundation Trust staff.
         </p>
@@ -118,16 +133,35 @@ function Footer() {
 }
 
 export function Layout() {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const timeout = useSessionTimeout();
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <SkipLink />
-      <Header />
-      <div className="mx-auto w-full max-w-[960px] flex-1 px-4 pt-6 pb-12 sm:px-8 sm:pt-10">
-        <main id="maincontent" tabIndex={-1} className="outline-none">
-          <Outlet />
-        </main>
+    <>
+      {/* While the timeout warning is open, the page behind it is inert: not focusable or clickable. */}
+      <div className="flex min-h-screen flex-col" inert={timeout.open}>
+        <SkipLink />
+        <Header />
+        <div className="mx-auto w-full max-w-[960px] flex-1 px-4 pt-6 pb-12 sm:px-8 sm:pt-10">
+          <main id="maincontent" tabIndex={-1} className="outline-none">
+            <Outlet />
+          </main>
+        </div>
+        <Footer />
       </div>
-      <Footer />
-    </div>
+      {timeout.open ? (
+        <SessionTimeoutDialog
+          secondsLeft={timeout.secondsLeft}
+          atLimit={timeout.atLimit}
+          extending={timeout.extending}
+          onStaySignedIn={() => void timeout.staySignedIn()}
+          onSignOut={async () => {
+            await signOut();
+            navigate("/sign-in?reason=signed-out", { replace: true });
+          }}
+        />
+      ) : null}
+    </>
   );
 }

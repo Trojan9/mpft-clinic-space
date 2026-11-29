@@ -18,6 +18,9 @@ updates:
   - package-ecosystem: docker
     directory: /frontend
     schedule: { interval: weekly }
-  - package-ecosystem: github-actions
+  - package-ecosystem: docker-compose # The pinned SQL Server and Mailpit images
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions # Actions are pinned to commit SHAs; Dependabot updates the SHA and the version comment
     directory: /
     schedule: { interval: monthly }
